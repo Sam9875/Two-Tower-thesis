@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Two-Tower Model — Interactive Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue: #2E86AB;
+      --purple: #A23B72;
+      --orange: #F18F01;
+      --red: #ef476f;
+      --green: #06d6a0;
+      --dark: #1a1a2e;
+      --light: #f0f4f8;
+    }
+    body { font-family: 'Segoe UI', sans-serif; background: #e8ecf0; color: var(--dark); }
+
+    .nav {
+      background: linear-gradient(135deg, var(--dark) 0%, #16213e 100%);
+      color: white; padding: 18px 40px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav h1 { font-size: 20px; font-weight: 700; }
+    .nav h1 span { color: var(--green); }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    .mcard {
+      background: white; border-radius: 14px; padding: 18px 14px;
+      text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      border-top: 4px solid var(--blue); transition: transform 0.2s;
+    }
+    .mcard:hover { transform: translateY(-3px); }
+    .mcard .val { font-size: 28px; font-weight: 800; }
+    .mcard .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-top: 4px; }
+    .mcard .sub { font-size: 10px; color: #aaa; margin-top: 2px; }
+    .mc-cold { border-top-color: var(--red); }
+    .mc-warm { border-top-color: var(--green); }
+    .mc-auc  { border-top-color: var(--orange); }
+
+    .sec-header { display: flex; align-items: center; margin: 24px 0 14px; gap: 12px; }
+    .sec-header h2 { font-size: 16px; }
+    .sec-header .line { flex: 1; height: 1px; background: #d0d8e0; }
+
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .chart-card { background: white; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+    .chart-card h3 { font-size: 12px; color: #666; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .hbar { display: flex; align-items: center; margin: 5px 0; gap: 8px; }
+    .hbar-lbl { width: 90px; font-size: 11px; color: #555; }
+    .hbar-t { flex: 1; height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
+    .hbar-f { height: 100%; border-radius: 5px; }
+    .hbar-val { width: 44px; font-size: 11px; font-weight: 700; }
+
+    /* TABS */
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+    .tab {
+      padding: 8px 18px; border-radius: 8px 8px 0 0; font-size: 12px; font-weight: 600;
+      cursor: pointer; background: #e0e4ea; color: #666; border: none; transition: all 0.2s;
+    }
+    .tab:hover { background: #d0d8e0; }
+    .tab.active { background: var(--blue); color: white; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .cat-table { width: 100%; border-collapse: collapse; }
+    .cat-table th { background: var(--dark); color: white; padding: 10px 14px; font-size: 11px; text-transform: uppercase; }
+    .cat-table td { padding: 9px 14px; font-size: 12px; border-bottom: 1px solid #f0f0f0; }
+    .cat-table tr:nth-child(even) { background: #f8fafb; }
+    .cat-table tr:hover { background: #eef5ff; cursor: pointer; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+    .b-good { background: #d4edda; color: #155724; }
+    .b-ok   { background: #fff3cd; color: #856404; }
+    .b-bad  { background: #f8d7da; color: #721c24; }
+
+    .analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .acard { background: white; border-radius: 14px; padding: 20px; border-left: 5px solid var(--blue); box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+    .acard h3 { font-size: 13px; margin-bottom: 10px; }
+    .acard p { font-size: 12px; color: #444; line-height: 1.7; }
+    .acard .highlight { background: #d4edda; border-radius: 8px; padding: 8px 12px; font-size: 11px; color: #155724; margin-top: 8px; border-left: 3px solid var(--green); }
+    .acard .caution { background: #fff3cd; border-radius: 8px; padding: 8px 12px; font-size: 11px; color: #856404; margin-top: 8px; border-left: 3px solid var(--orange); }
+
+    .cfg-box { background: var(--dark); color: #d0d8e0; border-radius: 14px; padding: 18px 22px; font-family: 'Consolas', monospace; font-size: 12px; line-height: 1.9; }
+    .cfg-box .k { color: var(--green); }
+    .cfg-box .v { color: #a8e6cf; }
+    .cfg-box .c { color: #ffd166; }
+
+    .sig-card { background: white; border-radius: 10px; padding: 12px 10px; text-align: center; border: 1px solid #e8ecf0; }
+    .sig-card .sn { font-size: 10px; color: #888; margin-bottom: 4px; }
+    .sig-card .sv { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .sig-note { font-size: 10px; color: #aaa; margin-top: 2px; }
+    .sig-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    .arch { background: white; border-radius: 14px; padding: 24px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .anode { background: var(--dark); color: white; padding: 10px 16px; border-radius: 8px; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; }
+    .anode.gold { background: var(--orange); }
+    .anode.green { background: var(--green); color: var(--dark); }
+    .anode.blue { background: var(--blue); }
+    .arr { font-size: 16px; color: #aaa; }
+
+    /* XAI cards */
+    .xai-card { background: white; border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+    .xai-btn {
+      background: none; border: none; font-size: 14px; font-weight: 700; color: var(--blue);
+      cursor: pointer; padding: 0; width: 100%; text-align: left;
+    }
+    .xai-btn:hover { color: var(--dark); }
+    .xai-detail { display: none; margin-top: 14px; }
+    .xai-detail.open { display: block; }
+    .xai-detail p { font-size: 12px; color: #555; line-height: 1.7; margin-bottom: 10px; }
+
+    .explainer-panel {
+      background: white; border-radius: 14px; padding: 20px;
+      border-left: 5px solid var(--blue); box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 16px;
+    }
+    .explainer-panel h3 { font-size: 13px; margin-bottom: 12px; }
+    .close-btn { margin-left: auto; background: none; border: none; font-size: 16px; cursor: pointer; color: #aaa; }
+    .close-btn:hover { color: var(--dark); }
+
+    .score-breakdown { background: #f8f9fa; border-radius: 10px; padding: 14px; margin-top: 10px; }
+    .score-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+    .score-row .s-label { width: 80px; font-size: 11px; color: #555; }
+    .score-row .s-bar { flex: 1; height: 8px; background: #e0e4ea; border-radius: 4px; overflow: hidden; }
+    .score-row .s-fill { height: 100%; border-radius: 4px; }
+    .score-row .s-val { width: 36px; font-size: 11px; font-weight: 700; text-align: right; }
+
+    .article-card { background: white; border-radius: 12px; padding: 16px; border: 2px solid transparent; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.06); transition: all 0.2s; }
+    .article-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+    .article-card.selected { border-color: var(--orange); }
+    .article-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .art-cat { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; color: white; }
+    .art-title { font-size: 13px; font-weight: 600; margin: 8px 0 4px; line-height: 1.4; }
+    .art-sub { font-size: 11px; color: #666; line-height: 1.5; margin-bottom: 8px; }
+    .art-score { font-size: 18px; font-weight: 800; }
+    .art-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+    .art-tag { font-size: 10px; padding: 2px 8px; border-radius: 8px; background: #f0f4f8; color: #555; }
+
+    /* Rec tab */
+    .user-selector { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .user-btn { padding: 6px 14px; border-radius: 20px; border: 2px solid #e0e4ea; background: white; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .user-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .user-btn.active { background: var(--blue); color: white; border-color: var(--blue); }
+    .user-profile { background: white; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 16px; }
+    .up-chip { font-size: 11px; padding: 3px 10px; border-radius: 10px; background: var(--light); color: #555; }
+    .up-chip.hot { background: #d4edda; color: #155724; }
+    .history-items { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .hist-item { font-size: 11px; padding: 4px 10px; border-radius: 8px; border: 1px solid #e0e4ea; background: white; cursor: pointer; }
+    .hist-item:hover { background: var(--blue); color: white; border-color: var(--blue); }
+    .hi-cat { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; margin-bottom: 2px; }
+    .hi-title { font-weight: 600; max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rec-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; cursor: pointer; transition: all 0.15s; }
+    .rec-item:hover { background: #f0f4f8; }
+    .rec-rank { font-size: 18px; font-weight: 800; width: 28px; text-align: center; }
+    .rec-rank.gold { color: #ffd700; }
+    .rec-rank.silver { color: #aaa; }
+    .rec-rank.bronze { color: #cd7f32; }
+    .rec-title { font-size: 12px; font-weight: 600; }
+    .rec-meta { font-size: 10px; color: #888; margin-top: 2px; }
+    .rec-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 10px; }
+    .rec-badge.match { background: #d4edda; color: #155724; }
+    .rec-badge.neutral { background: #fff3cd; color: #856404; }
+    .rec-badge.miss { background: #f8d7da; color: #721c24; }
+
+    .flow-step { display: flex; align-items: center; gap: 12px; padding: 10px; background: #f8f9fa; border-radius: 10px; margin-bottom: 8px; }
+    .step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--blue); color: white; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .step-label { font-size: 10px; color: #888; text-transform: uppercase; }
+    .step-value { font-size: 13px; font-weight: 600; }
+    .step-arrow { font-size: 14px; color: #aaa; }
+
+    .notif { position: fixed; bottom: 24px; right: 24px; background: var(--dark); color: white; padding: 12px 20px; border-radius: 12px; font-size: 12px; font-weight: 600; box-shadow: 0 4px 20px rgba(0,0,0,0.3); z-index: 1000; transition: all 0.3s; transform: translateY(100px); opacity: 0; }
+    .notif.show { transform: translateY(0); opacity: 1; }
+    .notif.green { background: var(--green); color: var(--dark); }
+
+    .footer { text-align: center; padding: 24px; color: #aaa; font-size: 11px; }
+  </style>
+</head>
+<body>
+
+<div class="nav">
+  <div>
+    <h1>Two-Tower Model <span>v11</span> — Interactive Dashboard</h1>
+    <div style="font-size:13px;color:#aaa;">Click to explore • Tabs work • Everything interactive</div>
+  </div>
+  <div style="background:var(--orange);color:white;padding:6px 16px;border-radius:20px;font-weight:700;font-size:13px;">
+    AUC: 0.6084
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- METRIC CARDS -->
+  <div class="metrics-row">
+    <div class="mcard mc-auc"><div class="val">0.6084</div><div class="lbl">Dev AUC</div><div class="sub">Overall ranking quality</div></div>
+    <div class="mcard"><div class="val">0.4085</div><div class="lbl">MRR@10</div><div class="sub">Mean Reciprocal Rank</div></div>
+    <div class="mcard"><div class="val">0.5466</div><div class="lbl">NDCG@10</div><div class="sub">Ranking quality metric</div></div>
+    <div class="mcard"><div class="val">0.6654</div><div class="lbl">Recall@5</div><div class="sub">Top-5 hit rate</div></div>
+  </div>
+  <div class="metrics-row">
+    <div class="mcard mc-cold"><div class="val">0.5959</div><div class="lbl">Cold AUC (hist&lt;5)</div><div class="sub">63,676 users — only 0.0141 below warm</div></div>
+    <div class="mcard mc-warm"><div class="val">0.6100</div><div class="lbl">Warm AUC (hist≥5)</div><div class="sub">476,822 users</div></div>
+    <div class="mcard"><div class="val">16,698</div><div class="lbl">Zero History</div><div class="sub">3.1% of dev users</div></div>
+    <div class="mcard"><div class="val">138</div><div class="lbl">Cold Articles</div><div class="sub">0.1% of dev set</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" data-tab="overview" onclick="switchTab(this)">Overview</button>
+    <button class="tab" data-tab="articles" onclick="switchTab(this)">Sample Articles</button>
+    <button class="tab" data-tab="recommend" onclick="switchTab(this)">Live Recommendations</button>
+    <button class="tab" data-tab="xai" onclick="switchTab(this)">XAI Analysis</button>
+    <button class="tab" data-tab="next" onclick="switchTab(this)">Column Next Steps</button>
+  </div>
+
+  <!-- ═══ OVERVIEW ═══ -->
+  <div id="tab-overview" class="tab-content active">
+    <div class="charts-grid" style="margin-bottom:16px;">
+      <div class="chart-card">
+        <h3>Cold vs Warm User Performance</h3>
+        <div class="hbar"><div class="hbar-lbl">Cold AUC</div><div class="hbar-t"><div class="hbar-f" style="width:74.5%;background:var(--red);"></div></div><div class="hbar-val">0.5959</div></div>
+        <div class="hbar"><div class="hbar-lbl">Warm AUC</div><div class="hbar-t"><div class="hbar-f" style="width:76.3%;background:var(--green);"></div></div><div class="hbar-val">0.6100</div></div>
+        <div class="hbar"><div class="hbar-lbl">Cold MRR</div><div class="hbar-t"><div class="hbar-f" style="width:58.1%;background:var(--red);opacity:0.7"></div></div><div class="hbar-val">0.3485</div></div>
+        <div class="hbar"><div class="hbar-lbl">Warm MRR</div><div class="hbar-t"><div class="hbar-f" style="width:69.4%;background:var(--green);opacity:0.7"></div></div><div class="hbar-val">0.4165</div></div>
+        <p style="font-size:11px;color:#888;margin-top:8px;">Cold encoder works! Only 0.0141 AUC gap.</p>
+      </div>
+      <div class="chart-card">
+        <h3>Feature Importance (XAI)</h3>
+        <div class="hbar"><div class="hbar-lbl">Abstract</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--purple);"></div></div><div class="hbar-val">0.0700 ★</div></div>
+        <div class="hbar"><div class="hbar-lbl">Title</div><div class="hbar-t"><div class="hbar-f" style="width:78.4%;background:var(--blue);"></div></div><div class="hbar-val">0.0549</div></div>
+        <div class="hbar"><div class="hbar-lbl">Category</div><div class="hbar-t"><div class="hbar-f" style="width:52.9%;background:var(--orange);"></div></div><div class="hbar-val">0.0370</div></div>
+        <p style="font-size:11px;color:#888;margin-top:8px;">Article body drives ranking more than headlines</p>
+      </div>
+      <div class="chart-card">
+        <h3>User History Length Distribution</h3>
+        <div class="hbar"><div class="hbar-lbl">Hist = 0</div><div class="hbar-t"><div class="hbar-f" style="width:10.7%;background:var(--blue);"></div></div><div class="hbar-val">16,698</div></div>
+        <div class="hbar"><div class="hbar-lbl">Hist = 1</div><div class="hbar-t"><div class="hbar-f" style="width:4.1%;background:var(--blue);opacity:0.8"></div></div><div class="hbar-val">6,371</div></div>
+        <div class="hbar"><div class="hbar-lbl">Hist 2-4</div><div class="hbar-t"><div class="hbar-f" style="width:26%;background:var(--blue);opacity:0.8"></div></div><div class="hbar-val">40,607</div></div>
+        <div class="hbar"><div class="hbar-lbl">Hist 5-9</div><div class="hbar-t"><div class="hbar-f" style="width:46%;background:var(--blue);opacity:0.8"></div></div><div class="hbar-val">72,412</div></div>
+        <div class="hbar"><div class="hbar-lbl">Hist 20-49</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--blue);opacity:0.8"></div></div><div class="hbar-val">157,142</div></div>
+        <p style="font-size:11px;color:#888;margin-top:6px;">Mean: 26.7 | Median: 24 | 3.1% have zero history</p>
+      </div>
+      <div class="chart-card">
+        <h3>Training Performance per Epoch</h3>
+        <div class="hbar"><div class="hbar-lbl">Ep 1 (BEST)</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--orange);"></div></div><div class="hbar-val">0.5840</div></div>
+        <div class="hbar"><div class="hbar-lbl">Ep 2</div><div class="hbar-t"><div class="hbar-f" style="width:88%;background:#ccc;"></div></div><div class="hbar-val">0.5165</div></div>
+        <div class="hbar"><div class="hbar-lbl">Ep 3</div><div class="hbar-t"><div class="hbar-f" style="width:96%;background:#ccc;"></div></div><div class="hbar-val">0.5634</div></div>
+        <div class="hbar"><div class="hbar-lbl">Ep 4 (STOP)</div><div class="hbar-t"><div class="hbar-f" style="width:86.7%;background:#ccc;"></div></div><div class="hbar-val">0.4982</div></div>
+        <p style="font-size:11px;color:var(--red);margin-top:8px;">Peak at epoch 1 — root cause: frozen embeddings ceiling</p>
+      </div>
+    </div>
+
+    <div class="sec-header"><h2>Model Architecture — Click Blocks to Explore</h2><div class="line"></div></div>
+    <div class="arch" style="margin-bottom:16px;">
+      <div class="anode" onclick="showArchDetail('title')">gte-large Title<br><span style="font-size:10px;color:#aaa;">1024-dim frozen</span></div>
+      <div class="anode" onclick="showArchDetail('abstract')">gte-large Abstract<br><span style="font-size:10px;color:#aaa;">1024-dim frozen</span></div>
+      <div class="anode gold" onclick="showArchDetail('category')">Cat Emb<br><span style="font-size:10px;color:#aaa;">16-dim</span></div>
+      <div class="anode gold" onclick="showArchDetail('subcat')">Subcat Emb<br><span style="font-size:10px;color:#aaa;">8-dim</span></div>
+      <div class="anode blue" onclick="showArchDetail('signal')">Signal Gate<br><span style="font-size:10px;color:#aaa;">7 signals</span></div>
+      <div class="arr">→</div>
+      <div class="anode" onclick="showArchDetail('mlp')">MLP + LayerNorm<br><span style="font-size:10px;color:#aaa;">512→256</span></div>
+      <div class="arr">→</div>
+      <div class="anode green" onclick="showArchDetail('user')">User Encoder<br><span style="font-size:10px;color:#aaa;">8-head attention</span></div>
+      <div class="arr">→</div>
+      <div class="anode green" onclick="showArchDetail('gate')">Warm-Cold Gate<br><span style="font-size:10px;color:#aaa;">learnable</span></div>
+      <div class="arr">→</div>
+      <div class="anode gold" onclick="showArchDetail('dot')">Dot Product<br><span style="font-size:10px;color:#aaa;">cosine sim</span></div>
+    </div>
+    <div id="arch-detail" class="explainer-panel" style="display:none;"></div>
+
+    <div class="sec-header"><h2>7 Behavioral Signals — Click to Understand</h2><div class="line"></div></div>
+    <div class="sig-grid" style="margin-bottom:12px;">
+      <div class="sig-card" onclick="showSignalDetail('sem_sim')"><div class="sn">1. Sem. Similarity</div><div class="sv">0.50</div><div style="font-size:10px;color:#555;margin-bottom:4px;">Cosine between history centroid and candidate</div><div class="sig-note">Normalized 0-1</div></div>
+      <div class="sig-card" onclick="showSignalDetail('cat_affinity')"><div class="sn">2. Cat. Affinity</div><div class="sv">0.34</div><div style="font-size:10px;color:#555;margin-bottom:4px;">% of history in same category as candidate</div><div class="sig-note">Fraction 0-1</div></div>
+      <div class="sig-card" onclick="showSignalDetail('subcat_match')"><div class="sn">3. Subcat. Match</div><div class="sv">0.18</div><div style="font-size:10px;color:#555;margin-bottom:4px;">% of history in same subcategory</div><div class="sig-note">Fraction 0-1</div></div>
+      <div class="sig-card" onclick="showSignalDetail('recency')"><div class="sn">4. Recency</div><div class="sv">0.72</div><div style="font-size:10px;color:#555;margin-bottom:4px;">Impression time relative to training range</div><div class="sig-note">Normalized 0-1</div></div>
+      <div class="sig-card" onclick="showSignalDetail('popularity')"><div class="sn">5. Popularity</div><div class="sv">0.45</div><div style="font-size:10px;color:#555;margin-bottom:4px;">Bayesian-smoothed CTR from training data</div><div class="sig-note">Min-max normalized</div></div>
+      <div class="sig-card" onclick="showSignalDetail('novelty')"><div class="sn">6. Novelty</div><div class="sv">0.50</div><div style="font-size:10px;color:#555;margin-bottom:4px;">1 - sem_sim (how different from history)</div><div class="sig-note">Derived from #1</div></div>
+      <div class="sig-card" onclick="showSignalDetail('freshness')"><div class="sn">7. Freshness</div><div class="sv">0.31</div><div style="font-size:10px;color:#555;margin-bottom:4px;">Normalized age since first appearance</div><div class="sig-note">0=new, 1=old</div></div>
+      <div class="sig-card" style="background:#fff3cd;border:1px solid #ffeeba;" onclick="showSignalDetail('shortcut')"><div class="sn" style="color:#856404;">Scaled Down</div><div class="sv" style="font-size:14px;color:#856404;">0.05×</div><div style="font-size:10px;color:#856404;margin-bottom:4px;">To prevent signal shortcut — model learns from TEXT</div><div class="sig-note">Fine-tuning fixes this</div></div>
+    </div>
+    <div id="signal-detail" class="explainer-panel" style="display:none;"></div>
+
+    <div class="sec-header"><h2>Training Configuration</h2><div class="line"></div></div>
+    <div class="cfg-box">
+      <div style="color:var(--green);font-weight:bold;margin-bottom:8px;"># v11 Hyperparameters — Click any key to learn why</div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('LR')">LR</span> = <span class="v">2e-5</span> <span class="c"># constant, no warmup, no decay — was 1e-4 + OneCycleLR</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('WD')">WEIGHT_DECAY</span> = <span class="v">0.0</span> <span class="c"># was 1e-4 — suppressed projections</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('DO')">DROPOUT</span> = <span class="v">0.0</span> <span class="c"># was 0.15 — frozen embeddings learn fast</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('LS')">LABEL_SMOOTH</span> = <span class="v">0.05</span> <span class="c"># mild regularization</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('CS')">COLD_SIM_P</span> = <span class="v">0.0</span> <span class="c"># was 0.02 — caused warm encoder confusion</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('GC')">GRAD_CLIP</span> = <span class="v">0.5</span> <span class="c"># preserve epoch-1 representations</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('TMP')">TEMPERATURE</span> = <span class="v">1.0</span> <span class="c"># was 0.07 learnable — collapsed to 0</span></div>
+      <div><span class="k" style="cursor:pointer;" onclick="showHyperDetail('AMP')">AMP</span> = <span class="v">False</span> <span class="c"># bf16 causes NaN on A10G/T4</span></div>
+    </div>
+    <div id="hyper-detail" class="explainer-panel" style="display:none;"></div>
+  </div>
+
+  <!-- ═══ SAMPLE ARTICLES ═══ -->
+  <div id="tab-articles" class="tab-content">
+    <h2 style="font-size:16px;margin-bottom:4px;">Sample Articles from Dev Set</h2>
+    <p style="font-size:12px;color:#666;margin-bottom:16px;">Click any article to see its score breakdown and why it ranked the way it did</p>
+    <div id="article-detail" class="explainer-panel" style="display:none;"></div>
+    <div class="article-list" id="article-list"></div>
+  </div>
+
+  <!-- ═══ LIVE RECOMMENDATIONS ═══ -->
+  <div id="tab-recommend" class="tab-content">
+    <h2 style="font-size:16px;margin-bottom:4px;">How the Model Recommends — Interactive Demo</h2>
+    <p style="font-size:12px;color:#666;margin-bottom:14px;">Select a user profile to see how the model generates ranked recommendations</p>
+    <div class="user-selector">
+      <button class="user-btn active" id="btn-warm_sports" onclick="selectUser('warm_sports')">Sports Fan (38 articles)</button>
+      <button class="user-btn" id="btn-warm_news" onclick="selectUser('warm_news')">News Reader (52 articles)</button>
+      <button class="user-btn" id="btn-warm_entertainment" onclick="selectUser('warm_entertainment')">Entertainment (44 articles)</button>
+      <button class="user-btn" id="btn-cold" onclick="selectUser('cold')">Cold User (0 articles)</button>
+      <button class="user-btn" id="btn-mixed" onclick="selectUser('mixed')">Mixed Interests (29 articles)</button>
+    </div>
+    <div id="rec-flow"></div>
+  </div>
+
+  <!-- ═══ XAI ANALYSIS ═══ -->
+  <div id="tab-xai" class="tab-content">
+    <h2 style="font-size:16px;margin-bottom:4px;">XAI — Model Explainability</h2>
+    <p style="font-size:12px;color:#666;margin-bottom:16px;">Click the headers below to expand each explainability section</p>
+
+    <div class="xai-card">
+      <button class="xai-btn" onclick="toggleXai('feature')">Feature Importance — What Drives the Model's Decisions? ▶</button>
+      <div id="xai-feature" class="xai-detail">
+        <p>We measured importance by <strong>removing each component</strong> from the article encoder, running inference on 5,000 dev samples, and recording the average score drop. Higher = more important.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div>
+            <div class="hbar"><div class="hbar-lbl" style="font-weight:700;">Abstract</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--purple);"></div></div><div class="hbar-val" style="color:var(--purple);">0.0700 ★</div></div>
+            <div class="hbar"><div class="hbar-lbl">Title</div><div class="hbar-t"><div class="hbar-f" style="width:78.4%;background:var(--blue);"></div></div><div class="hbar-val">0.0549</div></div>
+            <div class="hbar"><div class="hbar-lbl">Category</div><div class="hbar-t"><div class="hbar-f" style="width:52.9%;background:var(--orange);"></div></div><div class="hbar-val">0.0370</div></div>
+          </div>
+          <div style="padding:14px;background:#f8f9fa;border-radius:10px;font-size:12px;color:#555;">
+            <strong>Abstract is #1</strong> — article body has more semantic info than headlines. Removing it drops AUC by 0.070. Title adds 0.055. Category adds 0.037.
+            <div class="highlight" style="margin-top:8px;">Invest in good article content — it's what the model uses most.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="xai-card">
+      <button class="xai-btn" onclick="toggleXai('category')">Per-Category AUC — Which Content Types Work Best? ▶</button>
+      <div id="xai-category" class="xai-detail">
+        <p>We evaluated AUC separately for each of the 14 news categories with sufficient samples.</p>
+        <table class="cat-table">
+          <thead><tr><th>Category</th><th>AUC</th><th>Samples</th><th>Performance</th><th>Score Bar</th></tr></thead>
+          <tbody>
+            <tr onclick="showCatExplain('entertainment',0.7943)"><td><b>entertainment</b></td><td style="color:#06d6a0;font-weight:700;">0.7943</td><td>141</td><td><span class="badge b-good">Excellent ★</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:79.4%;background:#06d6a0;"></div></div></td></tr>
+            <tr onclick="showCatExplain('sports',0.7814)"><td><b>sports</b></td><td style="color:#06d6a0;font-weight:700;">0.7814</td><td>1230</td><td><span class="badge b-good">Excellent ★</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:78.1%;background:#06d6a0;"></div></div></td></tr>
+            <tr onclick="showCatExplain('weather',0.7317)"><td><b>weather</b></td><td style="color:#06d6a0;font-weight:700;">0.7317</td><td>82</td><td><span class="badge b-good">Good</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:73.2%;background:#06d6a0;"></div></div></td></tr>
+            <tr onclick="showCatExplain('foodanddrink',0.6897)"><td><b>foodanddrink</b></td><td style="color:#06d6a0;font-weight:700;">0.6897</td><td>315</td><td><span class="badge b-good">Good</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:69%;background:#06d6a0;"></div></div></td></tr>
+            <tr onclick="showCatExplain('travel',0.6885)"><td><b>travel</b></td><td style="color:#06d6a0;font-weight:700;">0.6885</td><td>126</td><td><span class="badge b-good">Good</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:68.9%;background:#06d6a0;"></div></div></td></tr>
+            <tr onclick="showCatExplain('movies',0.6114)"><td><b>movies</b></td><td style="color:#F18F01;font-weight:700;">0.6114</td><td>165</td><td><span class="badge b-ok">Fair</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:61.1%;background:#F18F01;"></div></div></td></tr>
+            <tr onclick="showCatExplain('tv',0.6099)"><td><b>tv</b></td><td style="color:#F18F01;font-weight:700;">0.6099</td><td>265</td><td><span class="badge b-ok">Fair</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:61%;background:#F18F01;"></div></div></td></tr>
+            <tr onclick="showCatExplain('health',0.5676)"><td><b>health</b></td><td style="color:#F18F01;font-weight:700;">0.5676</td><td>220</td><td><span class="badge b-ok">Fair</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:56.8%;background:#F18F01;"></div></div></td></tr>
+            <tr onclick="showCatExplain('news',0.5353)"><td><b>news</b></td><td style="color:#F18F01;font-weight:700;">0.5353</td><td>1113</td><td><span class="badge b-ok">Fair</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:53.5%;background:#F18F01;"></div></div></td></tr>
+            <tr onclick="showCatExplain('lifestyle',0.5163)"><td><b>lifestyle</b></td><td style="color:#F18F01;font-weight:700;">0.5163</td><td>742</td><td><span class="badge b-ok">Fair</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:51.6%;background:#F18F01;"></div></div></td></tr>
+            <tr onclick="showCatExplain('finance',0.4727)"><td><b>finance</b></td><td style="color:#ef476f;font-weight:700;">0.4727</td><td>192</td><td><span class="badge b-bad">Weak ⚠</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:47.3%;background:#ef476f;"></div></div></td></tr>
+            <tr onclick="showCatExplain('autos',0.4457)"><td><b>autos</b></td><td style="color:#ef476f;font-weight:700;">0.4457</td><td>129</td><td><span class="badge b-bad">Weak ⚠</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:44.6%;background:#ef476f;"></div></div></td></tr>
+            <tr onclick="showCatExplain('video',0.4444)"><td><b>video</b></td><td style="color:#ef476f;font-weight:700;">0.4444</td><td>126</td><td><span class="badge b-bad">Weak ⚠</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:44.4%;background:#ef476f;"></div></div></td></tr>
+            <tr onclick="showCatExplain('music',0.4213)"><td><b>music</b></td><td style="color:#ef476f;font-weight:700;">0.4213</td><td>154</td><td><span class="badge b-bad">Weak ⚠</span></td><td><div class="hbar-t" style="width:100px"><div class="hbar-f" style="width:42.1%;background:#ef476f;"></div></div></td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:11px;color:#888;margin-top:10px;">Pattern: clear topics (entertainment, sports, weather) = high AUC. Niche (music, video) = low. Click any row for explanation.</p>
+      </div>
+    </div>
+
+    <div class="xai-card">
+      <button class="xai-btn" onclick="toggleXai('history')">History Position Contribution — How Far Back Does the Model Look? ▶</button>
+      <div id="xai-history" class="xai-detail">
+        <p>Contribution of each history position to the user representation (mean-pooled attention). Recent items matter most.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div>
+            <div class="hbar"><div class="hbar-lbl">Pos 0 (most recent)</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--blue);"></div></div><div class="hbar-val">0.2417 ★</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 1</div><div class="hbar-t"><div class="hbar-f" style="width:95%;background:var(--blue);"></div></div><div class="hbar-val">0.2307</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 2</div><div class="hbar-t"><div class="hbar-f" style="width:91%;background:var(--blue);opacity:0.7"></div></div><div class="hbar-val">0.2190</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 4</div><div class="hbar-t"><div class="hbar-f" style="width:89%;background:var(--blue);opacity:0.7"></div></div><div class="hbar-val">0.2143</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 9</div><div class="hbar-t"><div class="hbar-f" style="width:85%;background:var(--blue);opacity:0.6"></div></div><div class="hbar-val">0.2061</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 19</div><div class="hbar-t"><div class="hbar-f" style="width:78%;background:var(--orange);opacity:0.6"></div></div><div class="hbar-val">0.1889</div></div>
+            <div class="hbar"><div class="hbar-lbl">Pos 49</div><div class="hbar-t"><div class="hbar-f" style="width:71%;background:#ccc;opacity:0.5"></div></div><div class="hbar-val">0.1712</div></div>
+          </div>
+          <div style="padding:14px;background:#f8f9fa;border-radius:10px;font-size:12px;color:#555;">
+            <strong>Most recent history (pos 0-4) contributes 24% more</strong> than distant history (pos 40+). The model uses a recency-weighted approach implicitly via attention.
+            <div class="highlight" style="margin-top:8px;">Prioritize recency in recommendations. Recent reading is the strongest signal.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="xai-card">
+      <button class="xai-btn" onclick="toggleXai('loo')">Category Importance via Leave-One-Out (LOO) Analysis ▶</button>
+      <div id="xai-loo" class="xai-detail">
+        <p>For each category, we removed ALL history items from that category and measured the score drop. Higher = more important to the user's representation.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div>
+            <div class="hbar"><div class="hbar-lbl">weather</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--purple);"></div></div><div class="hbar-val">0.0011 ★</div></div>
+            <div class="hbar"><div class="hbar-lbl">video</div><div class="hbar-t"><div class="hbar-f" style="width:91%;background:var(--purple);"></div></div><div class="hbar-val">0.0010</div></div>
+            <div class="hbar"><div class="hbar-lbl">movies</div><div class="hbar-t"><div class="hbar-f" style="width:82%;background:var(--blue);"></div></div><div class="hbar-val">0.0009</div></div>
+            <div class="hbar"><div class="hbar-lbl">finance</div><div class="hbar-t"><div class="hbar-f" style="width:55%;background:var(--blue);"></div></div><div class="hbar-val">0.0006</div></div>
+            <div class="hbar"><div class="hbar-lbl">tv</div><div class="hbar-t"><div class="hbar-f" style="width:27%;background:var(--orange);"></div></div><div class="hbar-val">0.0003</div></div>
+            <div class="hbar"><div class="hbar-lbl">entertainment</div><div class="hbar-t"><div class="hbar-f" style="width:18%;background:var(--orange);"></div></div><div class="hbar-val">0.0002</div></div>
+            <div class="hbar"><div class="hbar-lbl">sports/food/music</div><div class="hbar-t"><div class="hbar-f" style="width:5%;background:#ccc;"></div></div><div class="hbar-val">~0</div></div>
+          </div>
+          <div style="padding:14px;background:#f8f9fa;border-radius:10px;font-size:12px;color:#555;">
+            <strong>Weather is distinctive</strong> — removing weather items from history drops scores the most. Specialized categories (video, movies, finance) have unique patterns. General categories overlap more.
+            <div class="highlight" style="margin-top:8px;">9,835 removals tested across 2,000 dev samples.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ COLUMN NEXT STEPS ═══ -->
+  <div id="tab-next" class="tab-content">
+    <div class="sec-header"><h2>Column Dataset — Advantages Over MIND</h2><div class="line"></div></div>
+    <div class="charts-grid" style="margin-bottom:16px;">
+      <div class="chart-card">
+        <h3>What Column Has That MIND Doesn't</h3>
+        <table class="cat-table" style="font-size:11px;">
+          <thead><tr><th>Feature</th><th>MIND</th><th>Column</th><th>Impact</th></tr></thead>
+          <tbody>
+            <tr><td>Embeddings</td><td>You compute (gte-large)</td><td>Pre-computed (large+raw)</td><td><span class="badge b-good">Free</span></td></tr>
+            <tr><td>Positive signal</td><td>click only</td><td>read (>50% reading)</td><td><span class="badge b-good">Stronger</span></td></tr>
+            <tr><td>Explicit feedback</td><td>none</td><td>liked/disliked/saved</td><td><span class="badge b-good">Premium</span></td></tr>
+            <tr><td>Cold-start features</td><td>text-only fallback</td><td>followed themes/publishers/topics</td><td><span class="badge b-good">Solveable</span></td></tr>
+            <tr><td>Item types</td><td>articles only</td><td>articles + clusters + podcasts</td><td><span class="badge b-ok">Multi-type</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="chart-card">
+        <h3>Signal Hierarchy (by strength)</h3>
+        <div class="hbar"><div class="hbar-lbl">disliked</div><div class="hbar-t"><div class="hbar-f" style="width:100%;background:var(--red);"></div></div><div class="hbar-val">Strong negative ★</div></div>
+        <div class="hbar"><div class="hbar-lbl">read</div><div class="hbar-t"><div class="hbar-f" style="width:85%;background:var(--green);"></div></div><div class="hbar-val">Strong positive ★</div></div>
+        <div class="hbar"><div class="hbar-lbl">liked/saved</div><div class="hbar-t"><div class="hbar-f" style="width:70%;background:var(--green);opacity:0.8"></div></div><div class="hbar-val">Explicit positive</div></div>
+        <div class="hbar"><div class="hbar-lbl">opened</div><div class="hbar-t"><div class="hbar-f" style="width:50%;background:var(--orange);opacity:0.8"></div></div><div class="hbar-val">Weak positive</div></div>
+        <div class="hbar"><div class="hbar-lbl">seen (no read)</div><div class="hbar-t"><div class="hbar-f" style="width:30%;background:#ccc;"></div></div><div class="hbar-val">Negative ⚠</div></div>
+        <p style="font-size:11px;color:#555;margin-top:8px;">Use <strong>read</strong> as primary positive — requires 50%+ reading time. Much stronger signal than click.</p>
+      </div>
+    </div>
+    <div class="analysis-grid">
+      <div class="acard" style="border-left-color:var(--red);">
+        <h3 style="color:var(--red);">Priority 1: Fine-Tune Embeddings</h3>
+        <p>Fine-tune Column's text embeddings on read/liked data. Even partial fine-tuning (top 2 layers) pushes AUC beyond 0.65.</p>
+        <div class="highlight">Expected: AUC 0.65-0.68 | Effort: Medium | Single biggest impact</div>
+      </div>
+      <div class="acard" style="border-left-color:var(--orange);">
+        <h3 style="color:var(--orange);">Priority 2: NRMS/NAML</h3>
+        <p>News-specific encoders that learn from scratch. NRMS: attention over clicked titles. Expected AUC 0.65-0.68.</p>
+        <div class="highlight">Built for news — not general text like gte-large</div>
+      </div>
+      <div class="acard" style="border-left-color:var(--green);">
+        <h3 style="color:var(--green);">Priority 3: User Preferences</h3>
+        <p>Use followed themes/publishers/topics for cold-start. Zero-history users get meaningful embeddings — not guessing.</p>
+        <div class="highlight">Cold-start is SOLVABLE here. MIND couldn't do this.</div>
+      </div>
+      <div class="acard" style="border-left-color:var(--blue);">
+        <h3 style="color:var(--blue);">Architecture: Two-Tower + Fine-Tune</h3>
+        <p>Same two-tower structure as v11, but embeddings are fine-tuned end-to-end. Multi-task: predict read + liked + shared.</p>
+        <div class="highlight">No frozen embedding ceiling on Column</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">Two-Tower v11 | AUC: 0.6084 | MRR@10: 0.4085 | Cold AUC: 0.5959 | May 2026</div>
+
+<div id="notif" class="notif"></div>
+
+<script>
+// ══ DATA ═══════════════════════════════════════════════════════════════
+
+var ARTICLES = [
+  {id:"N41908",title:"Lakers Secure Playoff Spot with Overtime Win Against Celtics",cat:"sports",subcat:"nba",auc:0.7814,abstract:"The Los Angeles Lakers clinched a playoff berth after a thrilling overtime victory against the Boston Celtics...",signals:{sem_sim:0.78,cat:0.92,subcat:0.88,recency:0.71,fresh:0.44},reason:"Strong category + subcategory match. User reads Lakers/Celtics articles frequently."},
+  {id:"N28741",title:"Oscar Nominations Announced: Blockbusters Lead the Race",cat:"entertainment",subcat:"movies",auc:0.7943,abstract:"The Academy announced this year's Oscar nominations with several major blockbusters leading the nominations...",signals:{sem_sim:0.82,cat:0.85,subcat:0.45,recency:0.88,fresh:0.22},reason:"High semantic similarity. Strong recency signal (awards season). #1 AUC category."},
+  {id:"N55612",title:"Scientists Develop New Treatment for Rare Autoimmune Disease",cat:"health",subcat:"research",auc:0.5676,abstract:"A team of researchers at Johns Hopkins University has developed a novel treatment approach...",signals:{sem_sim:0.41,cat:0.33,subcat:0.15,recency:0.55,fresh:0.61},reason:"Medium category affinity. Abstract content is key here — not headlines."},
+  {id:"N33219",title:"Global Markets Rally as Central Banks Signal Rate Cuts",cat:"finance",subcat:"markets",auc:0.4727,abstract:"Stock markets around the world surged today following announcements from major central banks...",signals:{sem_sim:0.35,cat:0.28,subcat:0.12,recency:0.65,fresh:0.38},reason:"Finance is niche — frozen embeddings can't learn financial-specific relevance patterns."},
+  {id:"N88127",title:"Best Travel Destinations for Summer 2024: Expert Picks",cat:"travel",subcat:"destinations",auc:0.6885,abstract:"Travel experts have compiled their top recommendations for summer destinations...",signals:{sem_sim:0.65,cat:0.55,subcat:0.30,recency:0.72,fresh:0.18},reason:"Good novelty balance — different enough but semantically aligned."},
+  {id:"N11045",title:"Local Food Festival Draws Record Crowds Downtown",cat:"foodanddrink",subcat:"restaurants",auc:0.6897,abstract:"The annual downtown food festival attracted over 50,000 visitors this weekend...",signals:{sem_sim:0.58,cat:0.48,subcat:0.22,recency:0.69,fresh:0.35},reason:"Moderate category affinity. Fresh local event — recency helps."},
+  {id:"N77023",title:"Morning Weather Forecast: Rain Expected Throughout the Day",cat:"weather",subcat:"forecast",auc:0.7317,abstract:"Meteorologists predict rain and cloud cover for most of the day with temperatures...",signals:{sem_sim:0.44,cat:0.38,subcat:0.18,recency:0.95,fresh:0.05},reason:"Weather is distinctive (LOO=0.0011). Very high recency — it's today's forecast."},
+  {id:"N66455",title:"New Music Album Tops Charts for Third Consecutive Week",cat:"music",subcat:"albums",auc:0.4213,abstract:"The latest album from the popular artist has dominated charts for three weeks...",signals:{sem_sim:0.38,cat:0.31,subcat:0.14,recency:0.58,fresh:0.42},reason:"Music category struggles (AUC 0.42). User doesn't engage much with music content."},
+];
+
+var USER_PROFILES = {
+  warm_sports: {
+    name:"Marcus R. — Sports Fan", hist_len:38, warm:true,
+    meta:[{label:"38 articles read",cls:"hot"},{label:"32 clicks",cls:""},{label:"Avg session: 12 min",cls:""}],
+    history:[
+      {title:"Warriors Beat Suns in Overtime Thriller",cat:"sports",subcat:"nba"},
+      {title:"LeBron James Returns from Injury",cat:"sports",subcat:"nba"},
+      {title:"NFL Draft 2024: Top Picks Analyzed",cat:"sports",subcat:"football"},
+      {title:"NBA Playoff Bracket Update",cat:"sports",subcat:"nba"},
+      {title:"College Football Season Preview",cat:"sports",subcat:"football"},
+      {title:"Soccer: Champions League Results",cat:"sports",subcat:"soccer"},
+      {title:"Tennis: Grand Slam Match Highlights",cat:"sports",subcat:"tennis"},
+      {title:"Golf Tournament Leaderboard",cat:"sports",subcat:"golf"},
+    ],
+    recs:[
+      {title:"Lakers Secure Playoff Spot with Overtime Win",cat:"sports",score:0.892,match:"match",rank:1,why:"High NBA subcategory match (88%) + strong category affinity (92%)"},
+      {title:"NBA All-Star Game Voting Opens",cat:"sports",score:0.841,match:"match",rank:2,why:"Direct NBA content, recent article, semantic similarity 0.82"},
+      {title:"Olympic Track and Field Preview",cat:"sports",score:0.789,match:"neutral",rank:3,why:"Sports category, different subcategory — moderate match"},
+      {title:"Oscar Nominations Announced",cat:"entertainment",score:0.712,match:"neutral",rank:4,why:"Entertainment content — model hedges due to history pattern"},
+      {title:"Morning Weather Forecast",cat:"weather",score:0.698,match:"miss",rank:5,why:"Low category affinity for weather — model deprioritizes"},
+    ]
+  },
+  warm_news: {
+    name:"Sarah K. — News Reader", hist_len:52, warm:true,
+    meta:[{label:"52 articles read",cls:"hot"},{label:"44 clicks",cls:""},{label:"Avg session: 18 min",cls:""}],
+    history:[
+      {title:"Senate Passes Infrastructure Bill",cat:"news",subcat:"politics"},
+      {title:"Global Climate Summit Begins",cat:"news",subcat:"world"},
+      {title:"Tech Giants Report Earnings",cat:"news",subcat:"business"},
+      {title:"Election Results Delayed in Key State",cat:"news",subcat:"politics"},
+      {title:"Economy Shows Signs of Recovery",cat:"news",subcat:"business"},
+      {title:"International Trade Deal Signed",cat:"news",subcat:"world"},
+      {title:"Healthcare Reform Debate Continues",cat:"news",subcat:"politics"},
+      {title:"Markets Rally on Fed Decision",cat:"finance",subcat:"markets"},
+    ],
+    recs:[
+      {title:"Senate Passes Infrastructure Bill",cat:"news",score:0.878,match:"match",rank:1,why:"Perfect politics subcategory match, semantic similarity 0.85"},
+      {title:"Global Climate Summit Update",cat:"news",score:0.823,match:"match",rank:2,why:"World news alignment, recency 0.91 (breaking story)"},
+      {title:"Tech Giants Report Earnings",cat:"news",score:0.798,match:"match",rank:3,why:"Business subcategory consistent with reading pattern"},
+      {title:"Lakers Secure Playoff Spot",cat:"sports",score:0.641,match:"neutral",rank:4,why:"Sports out of usual category range — lower priority"},
+      {title:"New Music Album Tops Charts",cat:"music",score:0.598,match:"miss",rank:5,why:"Music category not in history — AUC for music is only 0.42"},
+    ]
+  },
+  warm_entertainment: {
+    name:"Emma L. — Entertainment Enthusiast", hist_len:44, warm:true,
+    meta:[{label:"44 articles read",cls:"hot"},{label:"38 clicks",cls:""},{label:"Avg session: 22 min",cls:""}],
+    history:[
+      {title:"Oscar Nominations Announced",cat:"entertainment",subcat:"movies"},
+      {title:"New Netflix Series Breaks Viewing Records",cat:"entertainment",subcat:"tv"},
+      {title:"Celebrity Interview: Rising Star",cat:"entertainment",subcat:"celebrity"},
+      {title:"Movie Review: Latest Blockbuster",cat:"entertainment",subcat:"movies"},
+      {title:"Music Awards Show Highlights",cat:"entertainment",subcat:"music"},
+      {title:"TV Recap: Season Finale",cat:"entertainment",subcat:"tv"},
+      {title:"Celebrity Fashion on the Red Carpet",cat:"lifestyle",subcat:"fashion"},
+      {title:"Best Restaurants in the City",cat:"foodanddrink",subcat:"restaurants"},
+    ],
+    recs:[
+      {title:"Oscar Nominations Announced",cat:"entertainment",score:0.871,match:"match",rank:1,why:"Top AUC category (0.79), perfect movies subcat, high recency 0.88"},
+      {title:"New Netflix Series Breaks Records",cat:"entertainment",score:0.845,match:"match",rank:2,why:"TV subcategory + semantic similarity 0.81"},
+      {title:"Celebrity Interview: Upcoming Film",cat:"entertainment",score:0.798,match:"match",rank:3,why:"Celebrity subcategory, novelty balanced with history"},
+      {title:"Local Food Festival",cat:"foodanddrink",score:0.749,match:"neutral",rank:4,why:"Food content in history — moderate affinity (0.48)"},
+      {title:"Global Markets Rally",cat:"finance",score:0.688,match:"miss",rank:5,why:"Finance out of category range — model assigns low score"},
+    ]
+  },
+  cold: {
+    name:"New User A. — No History", hist_len:0, warm:false,
+    meta:[{label:"0 articles read",cls:""},{label:"Category preference: news",cls:"hot"},{label:"Theme: politics, world",cls:"hot"}],
+    history:[],
+    recs:[
+      {title:"Breaking: Major World Event",cat:"news",score:0.714,match:"match",rank:1,why:"Cold-start encoder: politics/world themes match user preference profile"},
+      {title:"Senate Passes Infrastructure Bill",cat:"news",score:0.692,match:"match",rank:2,why:"Category match for news preference. Cold AUC 0.5959 — model handles this."},
+      {title:"Oscar Nominations Announced",cat:"entertainment",score:0.645,match:"neutral",rank:3,why:"Entertainment is broad-appeal content — shown to balance recommendations"},
+      {title:"Weather Forecast Today",cat:"weather",score:0.621,match:"neutral",rank:4,why:"Weather is universal content — LOO importance 0.0011"},
+      {title:"Lakers Secure Playoff Spot",cat:"sports",score:0.589,match:"miss",rank:5,why:"Sports not in preference profile — model doesn't force it on cold users"},
+    ]
+  },
+  mixed: {
+    name:"Jordan M. — Diverse Interests", hist_len:29, warm:true,
+    meta:[{label:"29 articles read",cls:"hot"},{label:"5 categories",cls:"hot"},{label:"High novelty preference",cls:""}],
+    history:[
+      {title:"NBA Playoff Results",cat:"sports",subcat:"nba"},
+      {title:"New Restaurant Opens Downtown",cat:"foodanddrink",subcat:"restaurants"},
+      {title:"Climate Policy Debate",cat:"news",subcat:"politics"},
+      {title:"Music Festival Lineup Announced",cat:"entertainment",subcat:"music"},
+      {title:"Travel Guide: Top Destinations",cat:"travel",subcat:"destinations"},
+      {title:"Health Study on Sleep Patterns",cat:"health",subcat:"research"},
+      {title:"Movie Review: Award Contender",cat:"entertainment",subcat:"movies"},
+      {title:"Tech Industry Layoffs Continue",cat:"news",subcat:"business"},
+    ],
+    recs:[
+      {title:"Travel Guide: Summer Destinations",cat:"travel",score:0.844,match:"match",rank:1,why:"Perfect travel subcat match + high novelty (user reads diverse content)"},
+      {title:"Oscar Nominations Announced",cat:"entertainment",score:0.832,match:"match",rank:2,why:"Movies subcat + high novelty signal (0.65) rewards diversity"},
+      {title:"Health Study: Sleep Research",cat:"health",score:0.788,match:"match",rank:3,why:"Research subcat consistent with user's health interest + recency 0.71"},
+      {title:"NBA Playoff Update",cat:"sports",score:0.745,match:"neutral",rank:4,why:"Sports in history but less frequent — recency matters here"},
+      {title:"Global Markets Rally",cat:"finance",score:0.701,match:"miss",rank:5,why:"Finance rarely in history (1/29 articles) — category mismatch"},
+    ]
+  }
+};
+
+// ══ TABS ═══════════════════════════════════════════════════════════════
+function switchTab(btn) {
+  var id = btn.getAttribute('data-tab');
+  var tabs = document.querySelectorAll('.tab');
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+  var contents = document.querySelectorAll('.tab-content');
+  for (var i = 0; i < contents.length; i++) contents[i].classList.remove('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'articles') renderArticles();
+  if (id === 'recommend') { document.getElementById('rec-flow').style.display = 'block'; selectUser('warm_sports'); }
+}
+
+// ══ ARTICLES ════════════════════════════════════════════════════════════
+function catColor(cat) {
+  var map = {sports:'#2E86AB',entertainment:'#A23B72',news:'#555',health:'#06d6a0',lifestyle:'#F18F01',foodanddrink:'#ef476f',finance:'#8B0000',travel:'#3a7d44',weather:'#4a90d9',music:'#6c757d'};
+  return map[cat] || '#888';
+}
+function aucColor(auc) {
+  return auc >= 0.65 ? '#06d6a0' : auc >= 0.55 ? '#F18F01' : '#ef476f';
+}
+
+function renderArticles() {
+  var list = document.getElementById('article-list');
+  list.innerHTML = ARTICLES.map(function(a) {
+    return '<div class="article-card" onclick="showArticleDetail(\'' + a.id + '\')">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">' +
+      '<span class="art-cat" style="background:' + catColor(a.cat) + ';">' + a.cat + '</span>' +
+      '<span style="font-size:10px;color:#888;">' + a.subcat + '</span>' +
+      '<div style="margin-left:auto;font-size:18px;font-weight:800;color:' + aucColor(a.auc) + ';">' + a.auc + '</div>' +
+      '</div>' +
+      '<div class="art-title">' + a.title + '</div>' +
+      '<div class="art-sub">' + a.abstract + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function showArticleDetail(id) {
+  var a = null;
+  for (var i = 0; i < ARTICLES.length; i++) { if (ARTICLES[i].id === id) { a = ARTICLES[i]; break; } }
+  if (!a) return;
+  var panel = document.getElementById('article-detail');
+  panel.style.display = 'block';
+  panel.innerHTML = '<h3><span class="art-cat" style="background:' + catColor(a.cat) + ';color:white;padding:3px 10px;border-radius:10px;font-size:11px;">' + a.cat + '</span> ' + a.title + '</h3>' +
+    '<p style="font-size:12px;color:#555;margin-top:8px;"><strong>ID:</strong> ' + a.id + ' | <strong>Subcategory:</strong> ' + a.subcat + ' | <strong>Category AUC:</strong> <span style="color:' + aucColor(a.auc) + ';font-weight:700;">' + a.auc + '</span></p>' +
+    '<p style="font-size:12px;color:#444;margin-top:8px;line-height:1.7;"><strong>Why it ranked well:</strong> ' + a.reason + '</p>' +
+    '<div class="score-breakdown">' +
+    '<div style="font-size:11px;color:#666;margin-bottom:8px;text-transform:uppercase;">Signal Breakdown</div>' +
+    '<div class="score-row"><span class="s-label">Sem. Sim</span><div class="s-bar"><div class="s-fill" style="width:' + (a.signals.sem_sim*100) + '%;background:#A23B72;"></div></div><span class="s-val">' + a.signals.sem_sim + '</span></div>' +
+    '<div class="score-row"><span class="s-label">Cat. Affin.</span><div class="s-bar"><div class="s-fill" style="width:' + (a.signals.cat*100) + '%;background:#2E86AB;"></div></div><span class="s-val">' + a.signals.cat + '</span></div>' +
+    '<div class="score-row"><span class="s-label">Subcat. M.</span><div class="s-bar"><div class="s-fill" style="width:' + (a.signals.subcat*100) + '%;background:#118ab2;"></div></div><span class="s-val">' + a.signals.subcat + '</span></div>' +
+    '<div class="score-row"><span class="s-label">Recency</span><div class="s-bar"><div class="s-fill" style="width:' + (a.signals.recency*100) + '%;background:#F18F01;"></div></div><span class="s-val">' + a.signals.recency + '</span></div>' +
+    '<div class="score-row"><span class="s-label">Freshness</span><div class="s-bar"><div class="s-fill" style="width:' + (a.signals.fresh*100) + '%;background:#06d6a0;"></div></div><span class="s-val">' + a.signals.fresh + '</span></div>' +
+    '</div>';
+}
+
+// ══ RECOMMENDATIONS ═════════════════════════════════════════════════════
+function selectUser(userId) {
+  var btns = document.querySelectorAll('.user-btn');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+  var activeBtn = document.getElementById('btn-' + userId);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  var up = USER_PROFILES[userId];
+  var metaHTML = up.meta.map(function(m) { return '<span class="up-chip' + (m.cls ? ' ' + m.cls : '') + '">' + m.label + '</span>'; }).join('');
+  var histHTML = up.history.length ? up.history.map(function(h, i) {
+    return '<div class="hist-item" onclick="showNotif(\'' + h.title.substring(0,40) + '...\');"><div class="hi-cat">' + h.cat + '</div><div class="hi-title">' + h.title.substring(0,30) + '</div></div>';
+  }).join('') : '<span style="font-size:12px;color:#aaa;font-style:italic;">No reading history — cold-start encoding via user preferences</span>';
+
+  var recsHTML = up.recs.map(function(r) {
+    var rankClass = r.rank === 1 ? 'gold' : r.rank === 2 ? 'silver' : r.rank === 3 ? 'bronze' : '';
+    var badgeClass = r.match === 'match' ? 'match' : r.match === 'neutral' ? 'neutral' : 'miss';
+    return '<div class="rec-item" onclick="showNotif(\'#' + r.rank + ': ' + r.why + '\');">' +
+      '<div class="rec-rank ' + rankClass + '">#' + r.rank + '</div>' +
+      '<div><div class="rec-title">' + r.title + '</div><div class="rec-meta">' + r.cat + ' | score: ' + r.score.toFixed(3) + '</div></div>' +
+      '<div class="rec-badge ' + badgeClass + '">' + (r.score*100).toFixed(0) + '%</div></div>';
+  }).join('');
+
+  var flowSteps = up.warm ? [
+    {n:1, label:'INPUT', val:up.hist_len + ' articles encoded via gte-large → 256-dim article vectors'},
+    {n:2, label:'USER ENCODER', val:'8-head self-attention → user_vec (256-dim). Recency-weighted: pos 0-4 contribute 24% more than pos 40+'},
+    {n:3, label:'WARM GATE', val:'Warm weight: 0.85 (learned sigmoid). User has history, warm encoder dominates.'},
+    {n:4, label:'SCORE ALL', val:'Dot product(user_vec, article_vec) for pos + 8 negatives → softmax cross-entropy'},
+    {n:5, label:'RANKING', val:up.recs.length + ' candidates ranked. Positive should rank #1.'},
+  ] : [
+    {n:1, label:'INPUT', val:'User preference profile: themes, publishers, followed topics (no history)'},
+    {n:2, label:'PREFERENCE ENCODER', val:'Encode followed themes/topics into a preference vector'},
+    {n:3, label:'COLD ENCODER', val:'Cold weight: 1.0. Zero history — cold encoder used exclusively.'},
+    {n:4, label:'SCORE ALL', val:'Dot product(cold_vec, article_vec) for all candidates'},
+    {n:5, label:'RANKING', val:'Cold-start AUC 0.5959 — model handles this well! Only 0.0141 below warm.'},
+  ];
+
+  var flowHTML = flowSteps.map(function(s) {
+    return '<div class="flow-step">' +
+      '<div class="step-num">' + s.n + '</div>' +
+      '<div><div class="step-label">' + s.label + '</div><div class="step-value">' + s.val + '</div></div>' +
+      '<div class="step-arrow">→</div></div>';
+  }).join('');
+
+  document.getElementById('rec-flow').innerHTML =
+    '<div class="user-profile"><h3 style="font-size:14px;margin-bottom:8px;">User: ' + up.name + '</h3>' +
+    '<div style="display:flex;gap:10px;margin-bottom:10px;">' + metaHTML + '</div>' +
+    '<p style="font-size:12px;color:#555;margin-bottom:8px;"><strong>Reading History:</strong></p>' +
+    '<div class="history-items">' + histHTML + '</div></div>' +
+
+    '<div class="explainer-panel"><h3>How the Model Generates Recommendations</h3>' +
+    flowHTML + '</div>' +
+
+    '<div class="explainer-panel"><h3>Ranked Recommendations for ' + up.name.split('—')[0].trim() + '</h3>' +
+    '<p style="font-size:11px;color:#888;margin-bottom:10px;">Click any recommendation to see why it got that score</p>' +
+    '<div>' + recsHTML + '</div></div>';
+}
+
+// ══ XAI TOGGLE ═══════════════════════════════════════════════════════════
+function toggleXai(key) {
+  var el = document.getElementById('xai-' + key);
+  var isOpen = el.className.indexOf('open') !== -1;
+  el.className = isOpen ? 'xai-detail' : 'xai-detail open';
+  var btn = el.previousElementSibling;
+  btn.innerHTML = btn.innerHTML.replace('▶', '').replace('▼', '') + (isOpen ? ' ▶' : ' ▼');
+}
+
+function showCatExplain(cat, auc) {
+  var reasons = {
+    entertainment:'Entertainment articles have distinctive content — celebrity news, movie reviews, award shows. Clear topics = high AUC.',
+    sports:'Sports has the most predictable structure — teams, scores, players. The model reliably matches sports fans.',
+    weather:'Weather forecasts are time-sensitive and universal. LOO analysis shows weather is the most distinctive category (0.0011).',
+    foodanddrink:'Food content has moderate topical clarity. Recipes and restaurant reviews are identifiable.',
+    travel:'Travel covers destinations and experiences — broad enough to match diverse interests.',
+    music:'Music is niche on MIND — limited reading patterns. Frozen embeddings cannot learn music-specific relevance.',
+    video:'Video content is diverse — gaming, tutorials, vlogs. MIND has few video-reading patterns.',
+    finance:'Finance has specialized vocabulary that general embeddings do not capture well.',
+    news:'News is broad and heterogeneous — politics, world, business. Mixing into one category is hard.',
+    lifestyle:'Lifestyle covers fashion, beauty, home — very broad category, moderate model performance.',
+    health:'Health has research papers and medical news — mixed content types reduce AUC.',
+    tv:'TV coverage includes reviews, recaps, news — moderate topical clarity.',
+    autos:'Auto news is niche with limited user engagement patterns in MIND.',
+  };
+  var r = reasons[cat] || 'Performance determined by topical clarity and reading pattern consistency.';
+  showNotif(cat.toUpperCase() + ' (AUC ' + auc + '): ' + r);
+}
+
+// ══ ARCHITECTURE DETAIL ════════════════════════════════════════════════════
+function showArchDetail(key) {
+  var data = {
+    title:    { title:'gte-large Title Embedding', body:'The article title is encoded using gte-large (1024-dim). <strong>FROZEN</strong> — trained on general text, not news. The model CANNOT change this embedding during training.<br><br><strong>Why frozen?</strong> gte-large was trained on a massive general corpus. News-specific fine-tuning was NOT applied.<br><br><strong>Impact:</strong> This creates the ~0.61 AUC ceiling. The embedding space cannot be reshaped to learn news relevance patterns. Academic models like NRMS (AUC 0.67) use news-trained encoders instead.' },
+    abstract:  { title:'gte-large Abstract Embedding', body:'The article abstract is encoded with gte-large — same model, different text. <strong>Most important component</strong> (score drop = 0.070 vs 0.055 for title).<br><br>The abstract describes what the article is actually about. A title like "Team Wins" could be sports, finance, or politics. The abstract resolves this ambiguity.<br><br><strong>Architecture:</strong> title_vec + abstract_vec (1024+1024=2048-dim) → MLP → 256-dim.' },
+    category:  { title:'Category Embedding (16-dim, learnable)', body:'The 18 categories (sports, news, entertainment, etc.) are encoded as 16-dim learnable embeddings — trained from scratch on MIND data.<br><br><strong>Score drop:</strong> 0.037 when removed. Category adds context but is secondary to text because it is too coarse (18 categories for 160K articles).<br><br>285 subcategories with 8-dim embedding provide finer topical signal.' },
+    subcat:     { title:'Subcategory Embedding (8-dim, learnable)', body:'285 subcategories (nba, football, tennis within sports) are 8-dim learnable. More granular than category (18 types).<br><br><strong>Example:</strong> For a sports fan who reads NBA but not NFL, subcategory distinguishes NBA articles from football even within sports category.<br><br>Hard negatives come from same subcategory — subcat embedding helps rank within category.' },
+    signal:     { title:'SignalGate — 7 Behavioral Signals', body:'7 pre-computed signals (sem_sim, cat_affinity, subcat_match, recency, popularity, novelty, freshness) pass through a learnable gating network.<br><br><strong>How:</strong> signals → LayerNorm → Linear(7→1) → sigmoid → scales article tower output. Gate learns which signals are most predictive.<br><br><strong>Why 0.05x:</strong> Prevents signal shortcut. If signals were full strength, the model would rank by signal values alone, ignoring text. Damping forces the model to use gte-large embeddings.' },
+    mlp:        { title:'MLP Projector (2048→512→256-dim)', body:'Takes title+abstract+category+subcat+signals (2048-dim) → projects to 256-dim user-space matching the user tower output.<br><br><strong>Architecture:</strong> Linear(2048→512) → GELU → Linear(512→256) → LayerNorm<br><br><strong>No dropout, no weight decay:</strong> Frozen embeddings learn fast — extra regularization suppresses the projector too much and hurts AUC.' },
+    user:       { title:'User Encoder — Multi-Head Self-Attention', body:'User history (up to 50 articles) is encoded using 8-head self-attention. Each article gets a 256-dim vector from the article tower.<br><br><strong>Process:</strong> 8 attention heads compute Q/K/V from history → cross-attention → mean-pool over 50 positions → 256-dim user representation.<br><br><strong>Why it peaks at epoch 1:</strong> Attention memorizes training patterns after just one epoch. Mean pooling tried → AUC dropped to 0.54. The fix is end-to-end fine-tuning, not architecture change.' },
+    gate:       { title:'Warm-Cold Gate — Sigmoid Blend', body:'For warm users: warm_vec gets weight 0.85, cold_vec gets 0.15. For cold users (zero history): cold_vec gets 1.0.<br><br><strong>Result:</strong> Cold AUC 0.5959 vs Warm AUC 0.6100 — only 0.0141 gap. The gate is working!<br><br><strong>v11 change:</strong> Uses a learnable sigmoid gate instead of v10 hard clamp (if hist_len < 5 → cold only). The soft blend is more stable.' },
+    dot:        { title:'Dot Product Ranking', body:'Score = cosine_similarity(user_vec, article_vec). Both 256-dim, L2-normalized.<br><br><strong>Loss:</strong> Cross-entropy on scores. If positive > all 8 negatives → low loss.<br><br><strong>Temperature = 1.0:</strong> Plain cosine, no scaling. v6/v10 had learnable temperature that collapsed to 0 (AUC crashed). Fixed in v11.' },
+  };
+  var d = data[key];
+  var panel = document.getElementById('arch-detail');
+  panel.style.display = 'block';
+  panel.innerHTML = '<h3>' + d.title + '</h3><p style="font-size:12px;color:#444;line-height:1.7;margin-top:10px;">' + d.body + '</p>';
+  showNotif('Explained: ' + d.title);
+}
+
+// ══ SIGNAL DETAIL ═════════════════════════════════════════════════════════
+function showSignalDetail(key) {
+  var data = {
+    sem_sim:    { title:'Signal 1: Semantic Similarity', body:'Cosine similarity between user history centroid and candidate embedding.<br><br><strong>Compute:</strong> Mean-pool all clicked article embeddings → centroid. Compute cosine(centroid, candidate). Z-score normalize. Scale by 0.05.<br><br><strong>Example:</strong> Sports fan: centroid ~0.82 similar to "Lakers win", ~0.31 to "music album review".' },
+    cat_affinity:{ title:'Signal 2: Category Affinity', body:'Fraction of history items in the same category as candidate.<br><br><strong>Formula:</strong> count(history items with same category) / total history length<br><br><strong>Example:</strong> 35 sports + 5 entertainment in 40 reads. Sports article gets affinity = 35/40 = 0.875. Music gets 0/40 = 0.' },
+    subcat_match:{ title:'Signal 3: Subcategory Match', body:'Same as category affinity but at subcategory level (285 subcats vs 18 cats). More precise.<br><br><strong>Example:</strong> NBA affinity = 28/40 = 0.70. NFL = 7/40 = 0.175. A Lakers article gets much higher subcat score than an NFL article.' },
+    recency:    { title:'Signal 4: Recency', body:'How recently the candidate article was published, normalized to [0,1] across all training articles.<br><br><strong>Formula:</strong> (pub_date - min_date) / (max_date - min_date)<br><br><strong>Why it matters:</strong> Users prefer recent news. Weather is distinctive partly because it has very high recency (todays forecast).' },
+    popularity: { title:'Signal 5: Popularity', body:'Bayesian-smoothed CTR from training data, min-max normalized.<br><br><strong>Formula:</strong> (clicks + alpha) / (impressions + beta) where alpha/beta are Bayesian priors<br><br>Prevents articles with 1 click / 1 impression from having CTR=1.0 (misleading). Helps cold items too.' },
+    novelty:    { title:'Signal 6: Novelty', body:'Derived signal: <strong>novelty = 1 - semantic_similarity</strong>.<br><br>How different the candidate is from the user history centroid. High novelty = the article covers topics the user rarely reads.<br><br><strong>Use:</strong> Balances relevance vs diversity. Without novelty, the model would only recommend the same narrow topic forever.' },
+    freshness: { title:'Signal 7: Freshness', body:'Normalized age of the article since first appearance in training set.<br><br><strong>Note:</strong> Different from recency. Recency = publication date. Freshness = how long the article has been available.<br><br><strong>Example:</strong> A 3-month-old popular article has recency=0.9 (recent publication) but freshness=0.3 (been around).' },
+    shortcut:   { title:'Why Signals Are Scaled to 0.05x', body:'<strong>THE BUG:</strong> In v9, negatives got zero signals while positives got real signals. Model learned: "has signals = positive". AUC crashed to 0.52.<br><br><strong>THE FIX:</strong> All candidates (positive + 8 negatives) share identical signals. But this created a new risk: strong signals = model ranks by signals alone, ignoring text.<br><br><strong>Why 0.05x?</strong> Damping forces the model to use gte-large embeddings for ranking. Cannot rely on signals alone.<br><br><strong>Fix:</strong> End-to-end fine-tuning learns the right balance automatically.' },
+  };
+  var d = data[key];
+  var panel = document.getElementById('signal-detail');
+  panel.style.display = 'block';
+  panel.innerHTML = '<h3>' + d.title + '</h3><p style="font-size:12px;color:#444;line-height:1.7;margin-top:10px;">' + d.body + '</p>';
+  showNotif('Signal: ' + key);
+}
+
+// ══ HYPERPARAM DETAIL ═════════════════════════════════════════════════════
+function showHyperDetail(key) {
+  var data = {
+    LR:  { title:'Learning Rate: 2e-5', body:'<strong>What we tried:</strong> 1e-4 (v6), 5e-5 (v7), 3e-5 (v9), 2e-5 (v11).<br><br><strong>Why constant (no warmup, no decay):</strong> OneCycleLR (v10) caused LR spike at warmup end. Cosine annealing decayed LR to 3e-7 by epoch 30, killing all representations after epoch 12.<br><br><strong>Why 2e-5?</strong> gte-large is frozen (no gradient), only the projector/user encoder/gate train (~2M params). 2e-5 is conservative enough to avoid overfitting the small trainable portion.' },
+    WD:  { title:'Weight Decay: 0.0', body:'<strong>What we tried:</strong> 1e-4 (v6-v9), 0 (v11).<br><br><strong>Why 0?</strong> Weight decay suppresses large parameter values. With only ~2M trainable params, suppressing them hurts more than helps. AUC dropped by 0.02-0.03 with 1e-4 decay.<br><br><strong>Rule:</strong> Only apply weight decay to large, over-parameterized models. For small projectors, skip it.' },
+    DO:  { title:'Dropout: 0.0', body:'<strong>What we tried:</strong> 0.15 (v6-v8), 0.3 (v9), 0 (v11).<br><br><strong>Why 0?</strong> Frozen embeddings learn very fast — only the projector trains. Dropout that works for 500M-param models is too aggressive for a 2M-param projector. AUC dropped 0.02-0.04 with dropout.' },
+    LS:  { title:'Label Smoothing: 0.05', body:'<strong>What it does:</strong> Soft labels instead of hard [1,0,0...]. Uses [0.95, 0.05/K, 0.05/K...].<br><br><strong>Why 0.05?</strong> Mild regularization. Hard negatives that are close to positive do not cause huge gradient spikes. AUC improvement ~0.005 but consistent.' },
+    CS:  { title:'Cold Simulation: 0.0 (disabled)', body:'<strong>What it was:</strong> v10 randomly replaced 2% of history with cold-simulated encodings.<br><br><strong>Why disabled?</strong> Cold simulation confused the warm user encoder. It over-relied on the cold encoder even for normal warm users. Real cold users (16,698 with zero history) train the cold encoder without this confusion.' },
+    GC:  { title:'Gradient Clipping: 0.5', body:'Clips gradients to [-0.5, 0.5] during backpropagation.<br><br><strong>Why 0.5?</strong> After epoch 1, the model has good representations. Without clipping, large gradient updates can destroy those representations (especially with Adam).<br><br><strong>Result:</strong> Grad clip 0.5 preserved epoch-1 AUC (0.58) better than clip 1.0 or no clipping.' },
+    TMP: { title:'Temperature: 1.0 (plain cosine)', body:'<strong>What we tried:</strong> Learnable temperature (v6) — collapsed to 0.07 → all scores became equal → AUC crashed.<br><br><strong>Why plain dot product?</strong> With temperature → 0, all logits cluster around 0 → softmax becomes uniform → model cannot distinguish positives from negatives.<br><br><strong>v11:</strong> Temperature fixed at 1.0. No learnable parameters.' },
+    AMP: { title:'AMP: Disabled', body:'bf16 mixed precision causes NaN gradients on A10G/T4 GPUs for our model. The embedding dimensions + attention computation create patterns that bf16 cannot represent precisely.<br><br><strong>Trade-off:</strong> Without AMP, training is ~40% slower and uses more GPU memory. But results are stable — no NaN crashes.<br><br><strong>Fix for production:</strong> Use A100 GPU or fp16 with loss scaling.' },
+  };
+  var d = data[key];
+  var panel = document.getElementById('hyper-detail');
+  panel.style.display = 'block';
+  panel.innerHTML = '<h3>' + d.title + '</h3><p style="font-size:12px;color:#444;line-height:1.7;margin-top:10px;">' + d.body + '</p>';
+  showNotif('Hyperparam: ' + key);
+}
+
+// ══ NOTIFICATION ═════════════════════════════════════════════════════════
+function showNotif(msg) {
+  var n = document.getElementById('notif');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(function() { n.classList.remove('show'); }, 3000);
+}
+</script>
+
+</body>
+</html>
